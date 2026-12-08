@@ -1,0 +1,60 @@
+#!/bin/bash
+# keepawake: keeps a Mac awake and the session active.
+# Holds a caffeinate assertion and nudges the mouse by one pixel back and forth.
+
+set -euo pipefail
+
+VERSION="0.1.0"
+interval=30
+
+usage() {
+    cat <<EOF
+Usage: keepawake [-i SECONDS] [-h] [-v]
+
+Keeps the Mac awake (display, idle, disk and system sleep) and the session
+active by moving the mouse one pixel back and forth. Stop it with Ctrl+C.
+
+Options:
+  -i SECONDS   Seconds between mouse moves (default: ${interval})
+  -h           Show this help and exit
+  -v           Show the version and exit
+EOF
+}
+
+while getopts ":i:hv" opt; do
+    case "$opt" in
+        i) interval="$OPTARG" ;;
+        h) usage; exit 0 ;;
+        v) echo "keepawake ${VERSION}"; exit 0 ;;
+        :) echo "keepawake: -${OPTARG} needs a value" >&2; usage >&2; exit 2 ;;
+        *) echo "keepawake: unknown option -${OPTARG}" >&2; usage >&2; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+if [[ $# -gt 0 ]]; then
+    echo "keepawake: unexpected argument: $1" >&2
+    usage >&2
+    exit 2
+fi
+
+if ! [[ "$interval" =~ ^[1-9][0-9]*$ ]]; then
+    echo "keepawake: -i must be a positive whole number of seconds, got '${interval}'" >&2
+    exit 2
+fi
+
+if ! command -v cliclick >/dev/null 2>&1; then
+    echo "keepawake: cliclick not found; install it with 'brew install cliclick'" >&2
+    exit 1
+fi
+
+echo "keepawake: running, moving the mouse every ${interval}s. Ctrl+C to stop."
+
+exec caffeinate -dims sh -c '
+while true; do
+    cliclick m:+1,+0
+    sleep "$1"
+    cliclick m:-1,+0
+    sleep "$1"
+done
+' keepawake "$interval"
